@@ -6,4 +6,6 @@ if (!/^\d+$/.test(portSetting) || port < 1 || port > 65535) {
   throw new Error("PORT must be an integer between 1 and 65535.");
 }
 
-export const environment = { host, port };
+const databaseUrl = process.env.DATABASE_URL ?? "postgresql://postgres@127.0.0.1:5432/flagpilot";
+
+export const environment = { host, port, databaseUrl };

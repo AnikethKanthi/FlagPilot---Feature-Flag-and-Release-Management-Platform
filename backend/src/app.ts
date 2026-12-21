@@ -1,10 +1,12 @@
 import express from "express";
 import { errorHandler } from "./middleware/error.middleware.js";
 
+import { projectRouter } from "./routes/project.routes.js";
 export const app = express();
 
 app.disable("x-powered-by");
 app.use(express.json());
+app.use("/api/projects", projectRouter);
 
 app.get("/health", (_request, response) => {
   response.status(200).json({ status: "ok" });

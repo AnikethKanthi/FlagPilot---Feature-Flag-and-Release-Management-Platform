@@ -4,7 +4,7 @@ ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO environments (project_id, name, key)
 SELECT p.id, e.name, e.key FROM projects p
-CROSS JOIN (VALUES ('Development', 'development'), ('Production', 'production')) e(name, key)
+CROSS JOIN (VALUES ('Development', 'development'), ('Staging', 'staging'), ('Production', 'production')) e(name, key)
 WHERE p.key = 'demo-store'
 ON CONFLICT (project_id, key) DO NOTHING;
 
@@ -15,10 +15,10 @@ ON CONFLICT (project_id, key) DO NOTHING;
 
 WITH inserted AS (
   INSERT INTO flag_configurations (project_id, flag_id, environment_id, enabled, rollout_percentage)
-  SELECT p.id, f.id, e.id, true, CASE WHEN e.key = 'development' THEN 100 ELSE 25 END
+  SELECT p.id, f.id, e.id, true, CASE WHEN e.key = 'development' THEN 100 WHEN e.key = 'staging' THEN 50 ELSE 25 END
   FROM projects p
   JOIN feature_flags f ON f.project_id = p.id AND f.key = 'new-checkout'
-  JOIN environments e ON e.project_id = p.id AND e.key IN ('development', 'production')
+  JOIN environments e ON e.project_id = p.id AND e.key IN ('development', 'staging', 'production')
   WHERE p.key = 'demo-store'
   ON CONFLICT (flag_id, environment_id) DO NOTHING
   RETURNING *

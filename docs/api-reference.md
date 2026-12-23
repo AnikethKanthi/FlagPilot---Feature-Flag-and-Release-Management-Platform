@@ -60,3 +60,37 @@ return HTTP 404. Malformed UUIDs return HTTP 400.
 Responses use the same data and error envelopes as project endpoints.
 Audited flags are retained and deletion returns HTTP 409. Apply migration 007
 before using these endpoints. Existing flags receive default_state false.
+
+## Environment configurations
+
+Environment endpoints are scoped to /api/projects/:projectId/environments.
+
+| Method | Path suffix | Result |
+| --- | --- | --- |
+| POST | / | Create a simulated environment, HTTP 201 |
+| GET | / | List project environments, HTTP 200 |
+| GET | /:environmentId | Retrieve an environment, HTTP 200 |
+| GET | /:environmentId/flags/:flagId | Retrieve a flag configuration, HTTP 200 |
+| PATCH | /:environmentId/flags/:flagId | Save supplied configuration fields, HTTP 200 |
+
+Create accepts a JSON object with a key of development, staging or production.
+The display name is derived from the key. Each key is unique within a project.
+Duplicate keys return HTTP 409. The synthetic seed includes all three
+environments with checkout rollouts of 100, 50 and 25 percent respectively.
+
+Configuration PATCH accepts a nonempty subset of enabled (boolean),
+rollout_percentage (integer from 0 to 100), and targeting_rules (JSON array).
+Unknown fields, invalid values and malformed UUIDs return HTTP 400.
+Targeting arrays are stored for future evaluation.
+
+Before an override is saved, GET returns the flag default state, zero rollout,
+an empty targeting array, and version 0. The first PATCH persists an override
+at version 1. Subsequent updates atomically increment the version and timestamp.
+Omitted fields retain their current values, including during concurrent updates.
+A first override inherits omitted enabled from the flag default state.
+Stored overrides remain independent of subsequent flag default-state changes.
+
+Project, environment and flag relationships are validated. Missing records
+and resources belonging to another project return HTTP 404. Database composite
+foreign keys also enforce project ownership. Responses use the existing data
+and error envelopes.

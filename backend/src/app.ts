@@ -3,11 +3,13 @@ import { errorHandler } from "./middleware/error.middleware.js";
 
 import { projectRouter } from "./routes/project.routes.js";
 import { flagRouter } from "./routes/flag.routes.js";
+import { environmentRouter } from "./routes/environment.routes.js";
 export const app = express();
 
 app.disable("x-powered-by");
 app.use(express.json());
 app.use("/api/projects", projectRouter);
+app.use("/api/projects/:projectId/environments", environmentRouter);
 app.use("/api/projects/:projectId/flags", flagRouter);
 
 app.get("/health", (_request, response) => {

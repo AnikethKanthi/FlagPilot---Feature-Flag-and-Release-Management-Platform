@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "node --watch --env-file-if-exists=../.env --import tsx src/server.ts",
     "build": "tsc --project tsconfig.json",
+    "test": "npm run build && node --test tests/unit/*.test.mjs",
     "start": "node --env-file-if-exists=../.env dist/server.js",
     "db:migrate": "node --env-file-if-exists=../.env --import tsx src/database.ts migrate",
     "db:seed": "node --env-file-if-exists=../.env --import tsx src/database.ts seed",

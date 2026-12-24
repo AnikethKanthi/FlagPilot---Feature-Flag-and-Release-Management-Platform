@@ -94,3 +94,44 @@ Project, environment and flag relationships are validated. Missing records
 and resources belonging to another project return HTTP 404. Database composite
 foreign keys also enforce project ownership. Responses use the existing data
 and error envelopes.
+
+## Feature evaluation
+
+POST /api/evaluate accepts a JSON object with project_id and environment_id
+(UUIDs), flag_key, and user_id (a nonempty string of at most 200 characters).
+The environment and flag must belong to the supplied project.
+
+Example request body
+
+```json
+{"project_id":"11111111-1111-1111-1111-111111111111","environment_id":"22222222-2222-2222-2222-222222222222","flag_key":"checkout","user_id":"user-42"}
+```
+
+Responses contain data.enabled (boolean) and data.reason.
+
+| Reason | Meaning |
+| --- | --- |
+| FLAG_DEFAULT | No environment override, using the flag default |
+| ENVIRONMENT_DISABLED | Environment explicitly disabled the flag |
+| ROLLOUT_INCLUDED | User included in the configured rollout |
+| ROLLOUT_EXCLUDED | User outside the configured rollout |
+| RESOURCE_NOT_FOUND | Missing flag, environment, project, or mismatched ownership |
+| INVALID_INPUT | Invalid or missing request fields |
+| UNSUPPORTED_TARGETING_RULES | Nonempty or invalid targeting rules |
+| INVALID_CONFIGURATION | Invalid rollout percentage |
+| EVALUATION_ERROR | Database or evaluation failure |
+
+Invalid input returns HTTP 400. Valid requests return HTTP 200, including
+disabled fallback decisions. Missing resources and evaluation errors fail
+closed. Unexpected errors are logged on the server.
+Malformed JSON uses the centralized HTTP 400 error envelope.
+
+An environment override takes precedence over the flag default. Enabled
+overrides use rollout_percentage with stable user buckets from 0 through 99.
+Zero percent excludes every user and 100 percent includes every user.
+The bucket depends on project, environment, flag key and exact user ID.
+Renaming the key changes assignment. Whitespace in nonempty user IDs is
+preserved. Targeting rules are stored but currently fail closed during
+evaluation because user attributes are outside this endpoint's input.
+
+Run npm test from backend to build and execute the evaluation unit tests.

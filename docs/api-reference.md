@@ -135,3 +135,24 @@ preserved. Targeting rules are stored but currently fail closed during
 evaluation because user attributes are outside this endpoint's input.
 
 Run npm test from backend to build and execute the evaluation unit tests.
+
+## Percentage rollout updates
+
+PATCH /api/projects/:projectId/environments/:environmentId/flags/:flagId
+with enabled and rollout_percentage to control a rollout.
+
+```json
+{"enabled":true,"rollout_percentage":25}
+```
+
+Percentages are integers from 0 through 100. Fractions, strings, null and
+out-of-range values return HTTP 400. Zero includes no users, 100 includes
+every user, and enabled false overrides every percentage.
+
+The rollout service hashes the JSON tuple of project UUID, environment UUID,
+flag key and exact user ID into a bucket from 0 through 99. UUIDs are
+normalized to lowercase. A user is included when their bucket is below the
+percentage. Increasing a percentage retains users already included.
+A small user sample can differ from the configured population percentage.
+Assignments remain stable for the same tuple. Changing the flag key,
+environment or user ID can change assignment.

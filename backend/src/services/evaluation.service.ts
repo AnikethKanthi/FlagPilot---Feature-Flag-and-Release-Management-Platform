@@ -1,3 +1,4 @@
+import { includedInRollout, isRolloutPercentage } from "./rollout.service.js";
 import { pool } from "../config/database.js";
 
 export interface EvaluationInput {
@@ -49,14 +50,6 @@ function validInput(body: unknown): body is EvaluationInput {
     input.user_id.length <= 200;
 }
 
-function bucket(input: EvaluationInput): number {
-  const identity = JSON.stringify([input.project_id, input.environment_id, input.flag_key, input.user_id]);
-  let hash = 2166136261;
-  for (const character of identity) {
-    hash = Math.imul(hash ^ character.codePointAt(0)!, 16777619) >>> 0;
-  }
-  return hash % 100;
-}
 
 export async function evaluate(body: unknown, find: Lookup = lookup): Promise<EvaluationResult> {
   if (!validInput(body)) return { enabled: false, reason: "INVALID_INPUT" };
@@ -71,10 +64,10 @@ export async function evaluate(body: unknown, find: Lookup = lookup): Promise<Ev
       return { enabled: false, reason: "UNSUPPORTED_TARGETING_RULES" };
     }
     const percentage = record.rollout_percentage;
-    if (typeof percentage !== "number" || !Number.isInteger(percentage) || percentage < 0 || percentage > 100) {
+    if (!isRolloutPercentage(percentage)) {
       return { enabled: false, reason: "INVALID_CONFIGURATION" };
     }
-    const enabled = bucket(body) < percentage;
+    const enabled = includedInRollout(body, percentage);
     return { enabled, reason: enabled ? "ROLLOUT_INCLUDED" : "ROLLOUT_EXCLUDED" };
   } catch (error) {
     console.error("Feature evaluation failed:", error instanceof Error ? error.message : error);

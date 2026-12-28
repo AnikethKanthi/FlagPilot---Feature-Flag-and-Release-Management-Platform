@@ -1,3 +1,4 @@
+import { isRolloutPercentage } from "./rollout.service.js";
 import * as repository from "../repositories/environment.repository.js";
 import * as flags from "../repositories/flag.repository.js";
 import type { ConfigurationInput } from "../repositories/environment.repository.js";
@@ -81,8 +82,7 @@ export async function updateConfiguration(
     throw new EnvironmentError(400, "enabled must be a boolean.");
   }
   if ("rollout_percentage" in values &&
-      (typeof values.rollout_percentage !== "number" || !Number.isInteger(values.rollout_percentage) ||
-       values.rollout_percentage < 0 || values.rollout_percentage > 100)) {
+      !isRolloutPercentage(values.rollout_percentage)) {
     throw new EnvironmentError(400, "rollout_percentage must be an integer between 0 and 100.");
   }
   if ("targeting_rules" in values && !Array.isArray(values.targeting_rules)) {

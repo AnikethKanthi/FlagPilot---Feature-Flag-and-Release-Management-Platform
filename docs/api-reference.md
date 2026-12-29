@@ -156,3 +156,36 @@ percentage. Increasing a percentage retains users already included.
 A small user sample can differ from the configured population percentage.
 Assignments remain stable for the same tuple. Changing the flag key,
 environment or user ID can change assignment.
+
+## Redis configuration caching
+
+Set REDIS_URL to the local Redis connection URL. The default is
+redis://127.0.0.1:6379. CACHE_TTL_SECONDS defaults to 30 and accepts integers
+from 1 through 86400. Apply migration 008 before starting the updated backend.
+
+Evaluation and stored configuration retrieval share the cache service.
+Entries contain configuration data, so user decisions still run independently.
+Redis connections are lazy and use bounded connection and command timeouts.
+Connection failures, command failures and malformed JSON entries fall back to
+PostgreSQL. Missing values are not cached. Redis is optional for API startup.
+
+PostgreSQL triggers increment a project configuration revision whenever flags,
+environments or configurations are inserted, updated or deleted. Cache keys
+include that revision, project and resource identity. Changes invalidate the
+project's previous cache entries logically. Old entries expire through their TTL.
+A cache fill racing an update uses an older revision and cannot become visible
+to reads started after the committed update. Flag renames, default changes,
+deletions and updates made outside the API also advance the revision.
+
+Each cache lookup reads the small project revision from PostgreSQL, including
+on Redis hits. This preserves invalidation through Redis outages while avoiding
+the more expensive configuration query on hits. PostgreSQL remains required.
+A request already in progress may finish using its earlier configuration
+snapshot. PostgreSQL failures continue to use the evaluation engine's disabled
+fallback. Redis outage recovery is attempted on subsequent reads.
+
+Verification covered 19 unit tests and live Redis/PostgreSQL checks for cache
+hits, misses, expiration, configuration updates, and Redis shutdown fallback.
+The local integration check used a portable Windows Redis test server and a
+fresh temporary PostgreSQL cluster on port 5433 after the older temporary
+cluster was found to have missing files.

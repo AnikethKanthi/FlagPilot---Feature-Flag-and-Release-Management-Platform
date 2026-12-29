@@ -1,3 +1,4 @@
+import { cachedConfiguration } from "./cache.service.js";
 import { includedInRollout, isRolloutPercentage } from "./rollout.service.js";
 import { pool } from "../config/database.js";
 
@@ -24,17 +25,19 @@ export interface EvaluationResult {
 type Lookup = (input: EvaluationInput) => Promise<EvaluationRecord | undefined>;
 
 async function lookup(input: EvaluationInput): Promise<EvaluationRecord | undefined> {
-  const result = await pool.query<EvaluationRecord>(
-    `SELECT f.default_state, c.id AS configuration_id,
-            c.enabled, c.rollout_percentage, c.targeting_rules
-     FROM feature_flags f
-     JOIN environments e ON e.project_id = f.project_id AND e.id = $2
-     LEFT JOIN flag_configurations c
-       ON c.project_id = f.project_id AND c.flag_id = f.id AND c.environment_id = e.id
-     WHERE f.project_id = $1 AND f.key = $3`,
-    [input.project_id, input.environment_id, input.flag_key],
-  );
-  return result.rows[0];
+  return cachedConfiguration(input.project_id, ["evaluation", input.environment_id.toLowerCase(), input.flag_key], async () => {
+    const result = await pool.query<EvaluationRecord>(
+      `SELECT f.default_state, c.id AS configuration_id,
+              c.enabled, c.rollout_percentage, c.targeting_rules
+       FROM feature_flags f
+       JOIN environments e ON e.project_id = f.project_id AND e.id = $2
+       LEFT JOIN flag_configurations c
+         ON c.project_id = f.project_id AND c.flag_id = f.id AND c.environment_id = e.id
+       WHERE f.project_id = $1 AND f.key = $3`,
+      [input.project_id, input.environment_id, input.flag_key],
+    );
+    return result.rows[0];
+  });
 }
 
 function validInput(body: unknown): body is EvaluationInput {

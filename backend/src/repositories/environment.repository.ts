@@ -1,3 +1,4 @@
+import { cachedConfiguration } from "../services/cache.service.js";
 import { pool } from "../config/database.js";
 
 export interface ConfigurationInput {
@@ -29,10 +30,13 @@ export async function get(projectId: string, environmentId: string) {
 }
 
 export async function getConfiguration(projectId: string, environmentId: string, flagId: string) {
-  return (await pool.query(
-    "SELECT * FROM flag_configurations WHERE project_id = $1 AND environment_id = $2 AND flag_id = $3",
-    [projectId, environmentId, flagId],
-  )).rows[0];
+  return cachedConfiguration(
+    projectId, ["configuration", environmentId.toLowerCase(), flagId.toLowerCase()],
+    async () => (await pool.query(
+      "SELECT * FROM flag_configurations WHERE project_id = $1 AND environment_id = $2 AND flag_id = $3",
+      [projectId, environmentId, flagId],
+    )).rows[0],
+  );
 }
 
 export async function updateConfiguration(

@@ -1,3 +1,4 @@
+import { localOperator } from "../utils/operator.js";
 import type { RequestHandler } from "express";
 import * as service from "../services/environment.service.js";
 
@@ -22,5 +23,5 @@ export const getConfiguration: RequestHandler<Params> = async (request, response
 
 export const updateConfiguration: RequestHandler<Params> = async (request, response) => {
   const { projectId, environmentId, flagId } = request.params;
-  response.json({ data: await service.updateConfiguration(projectId, environmentId, flagId, request.body) });
+  response.json({ data: await service.updateConfiguration(projectId, environmentId, flagId, request.body, localOperator(request)) });
 };

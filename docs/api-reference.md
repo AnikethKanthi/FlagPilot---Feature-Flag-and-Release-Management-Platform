@@ -189,3 +189,41 @@ hits, misses, expiration, configuration updates, and Redis shutdown fallback.
 The local integration check used a portable Windows Redis test server and a
 fresh temporary PostgreSQL cluster on port 5433 after the older temporary
 cluster was found to have missing files.
+
+## Audit history and rollback
+
+Apply migration 009. Configuration inserts and updates now append audit rows
+inside the same PostgreSQL transaction, with before_state, after_state,
+created_at, actor and action. Direct SQL writes also use this trigger.
+The initial before_state is null. Seed inserts rely on the same trigger.
+
+Supply X-Operator-Id on configuration PATCH and rollback requests.
+The fallback is LOCAL_OPERATOR_ID, then local-operator. Labels must contain
+1 through 200 characters after trimming. These are caller-provided local
+operator labels. They do not authenticate the caller. Direct SQL operations
+without the transaction setting record the PostgreSQL role as actor.
+
+GET /api/projects/:projectId/audit returns the most recent 100 entries,
+ordered by timestamp and ID descending, using the existing data array envelope.
+Missing projects return HTTP 404 and malformed IDs return HTTP 400.
+
+POST /api/projects/:projectId/audit/:auditId/rollback accepts an empty JSON
+object or no body. It restores enabled, rollout_percentage and targeting_rules
+from the selected entry's after_state. Entries lacking a valid configuration
+snapshot return HTTP 409. Missing entries and entries from another project
+return HTTP 404.
+
+Rollback uses the historical entry's project, environment and flag identifiers.
+The live configuration retains its ID and increments its version and timestamp.
+Every rollback appends a new configuration.rollback entry containing the live
+before_state and restored after_state, with source_audit_id referencing the
+selected history entry. Rolling back to another rollback entry is supported.
+
+Configuration, audit insertion and cache revision changes commit together.
+Failed transactions restore all three. Transaction-local operator settings
+are cleared on completion. Existing revision-based cache keys invalidate
+previous values after commit, including when Redis is unavailable.
+
+To verify against a local migrated database, set DATABASE_URL, run npm run build
+from backend, then run node --test tests/integration/audit.test.mjs.
+The integration test creates and removes its own synthetic records.

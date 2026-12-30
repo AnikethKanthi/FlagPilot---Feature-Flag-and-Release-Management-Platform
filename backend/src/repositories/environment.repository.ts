@@ -1,3 +1,5 @@
+import type { PoolClient } from "pg";
+import { auditedTransaction } from "./audit.repository.js";
 import { cachedConfiguration } from "../services/cache.service.js";
 import { pool } from "../config/database.js";
 
@@ -40,9 +42,16 @@ export async function getConfiguration(projectId: string, environmentId: string,
 }
 
 export async function updateConfiguration(
-  projectId: string, environmentId: string, flagId: string, input: ConfigurationInput,
+  projectId: string, environmentId: string, flagId: string, input: ConfigurationInput, actor = "local-operator",
 ) {
-  const result = await pool.query(
+  return auditedTransaction(actor, undefined, client =>
+    persistConfiguration(client, projectId, environmentId, flagId, input));
+}
+
+export async function persistConfiguration(
+  client: PoolClient, projectId: string, environmentId: string, flagId: string, input: ConfigurationInput,
+) {
+  const result = await client.query(
     `INSERT INTO flag_configurations
        (project_id, environment_id, flag_id, enabled, rollout_percentage, targeting_rules)
      SELECT $1, $2, id, COALESCE($4, default_state), COALESCE($5, 0), COALESCE($6::jsonb, '[]'::jsonb)

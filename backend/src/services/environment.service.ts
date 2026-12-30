@@ -71,7 +71,7 @@ export async function getConfiguration(projectId: string, environmentId: string,
 }
 
 export async function updateConfiguration(
-  projectId: string, environmentId: string, flagId: string, body: unknown,
+  projectId: string, environmentId: string, flagId: string, body: unknown, actor = "local-operator",
 ) {
   const values = objectBody(body);
   const fields = Object.keys(values);
@@ -90,7 +90,7 @@ export async function updateConfiguration(
   }
   await requireRelationship(projectId, environmentId, flagId);
   const configuration = await repository.updateConfiguration(
-    projectId, environmentId, flagId, values as ConfigurationInput,
+    projectId, environmentId, flagId, values as ConfigurationInput, actor,
   );
   if (!configuration) throw new EnvironmentError(404, "Flag not found.");
   return configuration;
